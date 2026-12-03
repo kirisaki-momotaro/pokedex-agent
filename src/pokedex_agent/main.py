@@ -1,22 +1,25 @@
 from dotenv import load_dotenv
-import os
 from langchain_openai import ChatOpenAI
-
-load_dotenv()
-api_key = os.environ.get("OPENAI_API_KEY")
+from pokedex_agent.tools import get_pokemon 
+from langchain.messages import HumanMessage, AIMessage, SystemMessage
 
 
 def main() -> None:
     load_dotenv()
-    api_key = os.environ.get("OPENAI_API_KEY")
     llm = ChatOpenAI(model="gpt-6-luna")
+    llm.bind_tools([get_pokemon])
 
-    messages = [
-        (
-            "system",
-            "You are a helpful assistant that translates English to French. Translate the user sentence.",
-        ),
-        ("human", "I love programming."),
+
+    conversation = [
+        SystemMessage("You are a Pokedex."),
+        HumanMessage("Pikachu base hp")
     ]
-    ai_msg = llm.invoke(messages)    
+    
+    ai_msg = llm.invoke(conversation)
+
+    for tool_call in ai_msg.tool_calls:
+        # View tool calls made by the model
+        print(f"Tool: {tool_call['name']}")
+        print(f"Args: {tool_call['args']}")
+
     print(ai_msg.text)
