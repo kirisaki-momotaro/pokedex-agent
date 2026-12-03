@@ -1,6 +1,9 @@
+from unittest.mock import Mock
+
 import httpx
 import pytest
 
+from pokedex_agent import tools
 from pokedex_agent.tools import (
     compare_pokemon,
     get_evolution_chain,
@@ -14,6 +17,7 @@ from pokedex_agent.tools import (
 def resources(monkeypatch):
     """Provide small PokéAPI responses keyed by resource path."""
     data = {}
+    monkeypatch.setattr(tools, "cache", {})
 
     def respond(request):
         resource = request.url.path.removeprefix("/api/v2/")
@@ -24,6 +28,28 @@ def resources(monkeypatch):
     with httpx.Client(transport=httpx.MockTransport(respond)) as client:
         monkeypatch.setattr("pokedex_agent.tools.httpx.get", client.get)
         yield data
+
+
+def test_fetch_json_reuses_a_cached_response(resources, monkeypatch):
+    resources["pokemon/pikachu"] = {"name": "pikachu"}
+    get = Mock(wraps=httpx.get)
+    monkeypatch.setattr(httpx, "get", get)
+    url = "https://pokeapi.co/api/v2/pokemon/pikachu"
+
+    assert tools._fetch_json(url) == {"name": "pikachu"}
+    assert tools._fetch_json(url) == {"name": "pikachu"}
+    assert get.call_count == 1
+
+
+def test_fetch_json_retries_after_an_invalid_response(resources):
+    resources["pokemon/pikachu"] = []
+    url = "https://pokeapi.co/api/v2/pokemon/pikachu"
+
+    with pytest.raises(ValueError, match="Expected a JSON object"):
+        tools._fetch_json(url)
+
+    resources["pokemon/pikachu"] = {"name": "pikachu"}
+    assert tools._fetch_json(url) == {"name": "pikachu"}
 
 
 def test_get_pokemon_returns_summary_or_a_friendly_404(resources):

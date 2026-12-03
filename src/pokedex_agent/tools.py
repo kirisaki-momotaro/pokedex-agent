@@ -5,18 +5,26 @@ import httpx
 from langchain.tools import tool
 
 _API_URL = "https://pokeapi.co/api/v2/"
-
+cache = {}
 
 def _fetch_json(url: str) -> dict[str, Any]:
     """Fetch a JSON object and keep requests to linked resources on PokéAPI."""
     if not url.startswith(_API_URL):
         raise ValueError("Expected a PokéAPI resource URL")
 
+    if url in cache:
+        return cache[url]    
+
     response = httpx.get(url)
     response.raise_for_status()
     data = response.json()
+       
+    
     if not isinstance(data, dict):
         raise ValueError("Expected a JSON object from PokéAPI")
+
+    cache[url] = data 
+    
     return data
 
 
