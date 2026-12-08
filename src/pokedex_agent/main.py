@@ -35,3 +35,7 @@ def main() -> None:
                 print("Tool requested:", call["name"], call["args"])        
 
     print("Final reply:", run_messages[-1].text)
+
+
+if __name__ == "__main__":
+    main()
